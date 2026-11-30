@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bankhillo · Banca Digital</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <div class="brand-logo" id="brandLogo">B</div>
+      <div>
+        <div class="brand-title" id="brandTitle">Bankhillo</div>
+        <div class="brand-sub" id="brandSub">Banca Digital · Servicios Financieros</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs">
+      <button class="nav-btn active" onclick="cambiarVista('apertura', this)">1. Apertura y Mi Cuenta</button>
+      <button class="nav-btn" onclick="cambiarVista('pasarela', this)">2. Pasarela Bancaria</button>
+      <button class="nav-btn" onclick="cambiarVista('monitor', this)">3. Monitor de Operaciones</button>
+    </nav>
+
+    <div class="status-pill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Servicio En Línea</span>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- =========================================================
+         VISTA 1: APERTURA Y ACCESO DE CLIENTE
+         ========================================================= -->
+    <section id="vista-apertura">
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div class="stepper" style="margin-bottom:0; flex:1;">
+          <div class="step active" id="step-ap-1"><span class="step-num">1</span> Registrar Datos y Perfil</div>
+          <div class="step" id="step-ap-2"><span class="step-num">2</span> Estado de Solicitud</div>
+          <div class="step" id="step-ap-3"><span class="step-num">3</span> Tu Tarjeta Digital</div>
+        </div>
+
+        <button type="button" class="btn btn-navy" style="width:auto; padding:12px 18px; font-size:13px;" id="btnToggleAccesoCliente" onclick="mostrarAccesoCliente()">
+          Iniciar Sesión / Mi Cuenta
+        </button>
+      </div>
+
+      <!-- ACCESO DE CLIENTE CON CORREO Y CONTRASEÑA -->
+      <div id="ap-acceso-cliente" class="card hidden" style="max-width:520px; margin:0 auto;">
+        <h2>Iniciar Sesión · Banca Personal</h2>
+        <p class="subtitle">Ingresa tu correo electrónico y la contraseña que creaste al registrar tu cuenta.</p>
+
+        <form onsubmit="consultarCuentaCliente(event)">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label>Correo Electrónico</label>
+            <input type="email" id="cliLoginCorreo" placeholder="Ej. cliente@bankhillo.mx" required />
+          </div>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label>Contraseña</label>
+            <input type="password" id="cliLoginPassword" placeholder="Ingresa tu contraseña" required />
+          </div>
+          <div id="cliLoginError" class="motivo-box hidden" style="margin-bottom:12px;"></div>
+
+          <button type="submit" class="btn btn-blue" id="btnConsultarCliente">Entrar a Mi Cuenta</button>
+          <button type="button" class="btn btn-light" onclick="irPasoApertura(1)">Volver a Apertura de Cuenta</button>
+        </form>
+      </div>
+
+      <!-- PASO 1: FORMULARIO DE APERTURA -->
+      <div id="ap-paso-1" class="grid-apertura">
+        <div class="card">
+          <h2>Apertura de Cuenta Digital</h2>
+          <p class="subtitle">Completa la información requerida, define tu contraseña de acceso y adjunta tu identificación oficial.</p>
+
+          <form id="formApertura" onsubmit="registrarCuenta(event)">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Nombre Completo</label>
+                <input type="text" id="apNombre" placeholder="Ej. Juan Pérez López" required />
+              </div>
+
+              <div class="form-group">
+                <label>Fecha de Nacimiento</label>
+                <input type="date" id="apFechaNac" value="1995-08-14" required />
+              </div>
+
+              <div class="form-group">
+                <label>Nacionalidad</label>
+                <input type="text" id="apNacionalidad" value="Mexicana" required />
+              </div>
+
+              <div class="form-group">
+                <label>CURP</label>
+                <input type="text" id="apCurp" value="PELJ950814HDFRPR09" maxlength="18" required />
+              </div>
+
+              <div class="form-group">
+                <label>Número de Teléfono</label>
+                <input type="text" id="apTelefono" value="6621234567" required />
+              </div>
+
+              <div class="form-group">
+                <label>Correo Electrónico</label>
+                <input type="email" id="apCorreo" value="cliente@bankhillo.mx" required />
+              </div>
+
+              <div class="form-group">
+                <label>Contraseña de Acceso (Mín. 6 caracteres)</label>
+                <input type="password" id="apPassword" placeholder="Crea una contraseña segura" minlength="6" required />
+              </div>
+
+              <div class="form-group">
+                <label>Monto Inicial ($ MXN)</label>
+                <input type="number" step="0.01" id="apMonto" class="highlight-green" value="5000.00" required />
+              </div>
+
+              <div class="form-group">
+                <label>Tipo de Solicitud</label>
+                <select id="apTipo">
+                  <option value="Cuenta Estándar">Cuenta Estándar (Depósito menor a $10,000 MXN)</option>
+                  <option value="Cuenta Especial">Cuenta Especial (Depósito mayor o igual a $10,000 MXN)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="upload-box" onclick="document.getElementById('apDocInput').click()">
+              <input type="file" id="apDocInput" accept="image/*,.pdf" class="hidden" onchange="actualizarNombreDoc(this)" />
+              <div style="font-weight:700; font-size:14px;">Adjuntar Identificación Oficial (INE / Pasaporte)</div>
+              <div style="font-size:12px; color:var(--muted);">Selecciona un archivo vigente en formato PDF, JPG o PNG</div>
+              <div class="upload-badge" id="apDocBadge">Seleccionar archivo</div>
+            </div>
+
+            <button type="submit" class="btn btn-blue" id="btnCrearCuenta">Crear Perfil y Enviar Solicitud</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0; font-size:16px;">Beneficios Bankhillo</h3>
+          <hr style="border:none; border-top:1px solid var(--border); margin-bottom:18px;" />
+          <div class="benefit-item">
+            <div class="benefit-num">01</div>
+            <div>
+              <strong style="font-size:14px;">Validación Documental Segura</strong>
+              <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">Verificación de identidad y acceso protegido con contraseña personal.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">02</div>
+            <div>
+              <strong style="font-size:14px;">Múltiples Tarjetas Digitales</strong>
+              <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">Genera una o varias tarjetas virtuales vinculadas al saldo de tu misma cuenta.</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-num">03</div>
+            <div>
+              <strong style="font-size:14px;">Sin Comisiones</strong>
+              <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">Sin costo por apertura, anualidad ni manejo de cuenta.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASO 2: ESTADO DE SOLICITUD -->
+      <div id="ap-paso-2" class="card hidden" style="text-align:center; max-width:740px; margin:0 auto;">
+        <div class="check-circle" id="apStep2Icon" style="background:#fef3c7; color:#b45309; font-weight:800; font-size:13px;">EN REVISIÓN</div>
+        <h2 id="apStep2Titulo">Solicitud Recibida · En Validación Documental</h2>
+        <p class="subtitle" id="apStep2Sub">Tu identificación oficial ha sido enviada al área de validación. Una vez aprobada, podrás verificar tu estatus aquí mismo para ver tu tarjeta activa.</p>
+
+        <div class="folio-pill" id="resApPillBox" style="background:#fef3c7; color:#92400e;">
+          Folio de Solicitud: <span id="resApFolio">SOL-2026-0000</span> · Estatus: <strong id="resApEstatusBadge">PENDIENTE</strong>
+        </div>
+
+        <div class="summary-box">
+          <div>
+            <div class="mini-label">TITULAR DE LA CUENTA</div>
+            <div style="font-weight:700; font-size:15px;" id="resApTitular">-</div>
+          </div>
+          <div>
+            <div class="mini-label">SALDO INICIAL RESERVADO</div>
+            <div style="font-weight:800; font-size:15px; color:var(--green);" id="resApSaldo">$0.00 MXN</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" class="btn btn-blue" style="max-width:260px;" id="btnVerificarAhora" onclick="verificarEstadoSolicitudActual()">
+            Verificar Estatus Ahora
+          </button>
+          <button type="button" class="btn btn-light" style="max-width:240px; margin-top:0;" onclick="cerrarSesionCliente()">
+            Cerrar Sesión
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 3: TUS TARJETAS DIGITALES Y CONTRATO -->
+      <div id="ap-paso-3" class="grid-2 hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
+            <h2 style="margin:0;">Tus Tarjetas Digitales</h2>
+            <button type="button" class="btn btn-blue" style="width:auto; padding:8px 14px; font-size:12px;" id="btnEmitirExtra" onclick="generarTarjetaAdicional()">
+              + Emitir Tarjeta Adicional
+            </button>
+          </div>
+          <p class="subtitle">Todas las tarjetas vinculadas comparten el saldo disponible de tu cuenta.</p>
+
+          <div class="virtual-card">
+            <div class="vc-top">
+              <div>
+                <div style="font-size:10px; opacity:0.75; letter-spacing:1px;">BANKHILLO DIGITAL</div>
+                <div style="font-size:13px; font-weight:600;">Tarjeta de Débito</div>
+              </div>
+              <div class="vc-logo">B</div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div style="font-size:10px; opacity:0.7;">NÚMERO DE TARJETA VIRTUAL</div>
+              <button type="button" id="btnToggleNumeroTarjeta" onclick="alternarVisibilidadTarjeta()"
+                style="background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.28); color:#ffffff; border-radius:999px; padding:3px 10px; font-size:11px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span id="txtToggleNumero">Mostrar número</span>
+              </button>
+            </div>
+            <div class="vc-number" id="vcNumero">4509 •••• •••• 0000</div>
+
+            <div class="vc-bottom">
+              <div>
+                <div style="font-size:10px; opacity:0.7;">TITULAR</div>
+                <div style="font-weight:700; font-size:14px; text-transform:uppercase;" id="vcTitular">-</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px; margin-bottom:4px; opacity:0.9;">CVV: <strong id="vcCvv">000</strong></div>
+                <span class="badge-activa">ACTIVADA</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="background:#f8fafc; padding:14px; border-radius:12px; font-size:13px; margin-bottom:14px;">
+            <div><strong>Número de Cuenta:</strong> <span id="vcCuenta">CTA-0000</span></div>
+            <div style="margin-top:4px;"><strong>Saldo Disponible:</strong> <strong style="color:var(--green);" id="vcSaldo">$0.00 MXN</strong></div>
+            <div style="margin-top:4px; color:var(--muted);"><strong>Fecha de Apertura:</strong> <span id="vcFecha">-</span></div>
+          </div>
+
+          <div style="font-size:11px; font-weight:700; color:var(--muted); margin-bottom:8px; letter-spacing:0.5px;">
+            TARJETAS VINCULADAS A ESTA CUENTA (SELECCIONA UNA PARA VERLA O PAGAR)
+          </div>
+          <div id="listaTarjetasCuenta" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Documentación Oficial</h2>
+          <p class="subtitle">Contrato digital emitido tras la validación y activación de tu cuenta.</p>
+
+          <div style="border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:20px;">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+              <div class="pdf-badge">PDF</div>
+              <div>
+                <div style="font-weight:700; font-size:14px;">Contrato_Apertura_AC001.pdf</div>
+                <div style="font-size:12px; color:var(--muted);">Comprobante oficial de apertura y activación</div>
+              </div>
+            </div>
+            <div style="font-size:12px; color:var(--muted);">Documento digital con los datos de tu cuenta y estatus de tarjeta.</div>
+          </div>
+
+          <button class="btn btn-navy" onclick="abrirModalAC001()">Ver / Descargar Contrato Oficial</button>
+          <button class="btn btn-green" style="margin-top:10px;" onclick="usarTarjetaEnPasarela()">Realizar un Pago con esta Tarjeta</button>
+          <button class="btn btn-light" onclick="cerrarSesionCliente()">Cerrar Sesión</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VISTA 2: PASARELA BANCARIA DE TRANSFERENCIAS
+         ========================================================= -->
+    <section id="vista-pasarela" class="hidden">
+      <div class="stepper">
+        <div class="step active-green" id="step-tr-1"><span class="step-num">1</span> Datos de la Transacción</div>
+        <div class="step" id="step-tr-2"><span class="step-num">2</span> Resultado y Recibo</div>
+      </div>
+
+      <div id="tr-paso-1" class="card" style="max-width:780px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2>Solicitud de Transferencia y Pago</h2>
+            <p class="subtitle">Ingresa los datos de tu tarjeta para autorizar la operación bancaria.</p>
+          </div>
+          <select id="selectorTarjetaRapida" style="width:auto; font-size:12px;" onchange="autocompletarTarjeta(this.value)">
+            <option value="">Seleccionar tarjeta activa</option>
+          </select>
+        </div>
+
+        <form onsubmit="procesarTransferenciaWeb(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Tarjeta Virtual (16 Dígitos)</label>
+              <input type="text" id="trTarjeta" placeholder="4111222233334444" maxlength="19" required />
+            </div>
+
+            <div class="form-group">
+              <label>Titular de la Tarjeta</label>
+              <input type="text" id="trTitular" placeholder="Nombre del titular" required />
+            </div>
+
+            <div class="form-group">
+              <label>Vencimiento (MM/AA)</label>
+              <input type="text" id="trVencimiento" value="11/29" required />
+            </div>
+
+            <div class="form-group">
+              <label>Código de Seguridad (CVV)</label>
+              <input type="password" id="trCvv" placeholder="123" maxlength="4" required />
+            </div>
+
+            <div class="form-group">
+              <label>Monto de Operación ($ MXN)</label>
+              <input type="number" step="0.01" id="trMonto" value="150.00" required />
+            </div>
+
+            <div class="form-group">
+              <label>Comercio / Cuenta Destino</label>
+              <select id="trModuloDestino">
+                <option value="CTA-0003|REST">Restaurante / Bar (CTA-0003)</option>
+                <option value="CTA-0005|RSV">Reservaciones (CTA-0005)</option>
+                <option value="CTA-0007|CAS">Casino (CTA-0007)</option>
+                <option value="CTA-0008|TOUR">Tours y Excursiones (CTA-0008)</option>
+                <option value="CTA-0011|CHK">Recepción / Check-In (CTA-0011)</option>
+                <option value="CTA-0012|SOUV">Tienda de Souvenirs (CTA-0012)</option>
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label>Concepto de la Operación</label>
+              <input type="text" id="trConcepto" value="Consumo / Pago de Servicio" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-green" id="btnProcesarTrans">Procesar Transferencia</button>
+        </form>
+      </div>
+
+      <div id="tr-paso-2" class="card hidden" style="max-width:680px; margin:0 auto;">
+        <div id="trBannerEstado" class="banner-ok">TRANSACCIÓN APROBADA EXITOSAMENTE</div>
+
+        <div style="text-align:center; margin-bottom:18px;">
+          <div style="font-weight:800; font-size:20px;">Bankhillo</div>
+          <div style="font-size:11px; letter-spacing:1px; color:var(--muted); font-weight:700;">RECIBO DIGITAL DE TRANSFERENCIA</div>
+        </div>
+
+        <div class="receipt-row"><span>Folio de Transacción:</span><strong id="recNoTr">-</strong></div>
+        <div class="receipt-row"><span>Fecha y Hora:</span><strong id="recFecha">-</strong></div>
+        <div class="receipt-row"><span>Comercio / Destino:</span><strong id="recModulo">-</strong></div>
+        <div class="receipt-row"><span>Concepto de la Operación:</span><strong id="recConcepto">-</strong></div>
+        <div class="receipt-row"><span>Tarjeta Enlazada:</span><strong id="recTarjeta">-</strong></div>
+
+        <div class="receipt-highlight">
+          <span>Monto Debitado:</span>
+          <span id="recMonto">$0.00 MXN</span>
+        </div>
+
+        <div class="receipt-row" style="border:none;">
+          <span>Estatus de Pago:</span>
+          <strong id="recEstatus" style="color:var(--green);">APROBADO</strong>
+        </div>
+
+        <div id="recMotivoBox" class="motivo-box hidden"></div>
+
+        <button class="btn btn-navy" id="btnVerTB001" onclick="abrirModalTB001()">Ver / Descargar Comprobante Oficial</button>
+        <button class="btn btn-light" onclick="irPasoTransferencia(1)">Realizar Nueva Transacción</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VISTA 3: MONITOR DE OPERACIONES (ACCESO EJECUTIVO)
+         ========================================================= -->
+    <section id="vista-monitor" class="hidden">
+
+      <div id="monitor-login" class="card" style="max-width:440px; margin:20px auto;">
+        <div style="text-align:center; margin-bottom:18px;">
+          <div class="doc-bh" style="margin:0 auto 10px;">BH</div>
+          <h2 style="margin-bottom:4px;">Acceso Ejecutivo · Bankhillo</h2>
+          <p class="subtitle" style="margin:0;">Área restringida para validación documental y monitoreo de operaciones.</p>
+        </div>
+
+        <form onsubmit="iniciarSesionEjecutivo(event)">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label>Usuario Ejecutivo</label>
+            <input type="text" id="loginUsuario" placeholder="Ingresa tu usuario" required />
+          </div>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label>Contraseña</label>
+            <input type="password" id="loginPassword" placeholder="Ingresa tu contraseña" required />
+          </div>
+          <div id="loginError" class="motivo-box hidden" style="margin-bottom:12px;">
+            Credenciales incorrectas. Verifica tu usuario y contraseña.
+          </div>
+          <button type="submit" class="btn btn-navy">Ingresar al Panel Ejecutivo</button>
+        </form>
+      </div>
+
+      <div id="monitor-contenido" class="hidden">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+          <button class="btn btn-light" style="width:auto; margin:0; padding:8px 14px; font-size:12px;" onclick="cerrarSesionEjecutivo()">
+            Cerrar Sesión Ejecutiva
+          </button>
+        </div>
+
+        <div class="card" style="margin-bottom:20px; border-left:5px solid #f59e0b;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2>Solicitudes Pendientes de Validación</h2>
+              <p class="subtitle" style="margin:0;">Revisa la identificación oficial del solicitante para aprobar y activar su cuenta o rechazar la solicitud.</p>
+            </div>
+            <button class="btn btn-blue" style="width:auto; padding:10px 16px; font-size:13px;" onclick="cargarMonitor()">Actualizar Bandeja</button>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Solicitante</th>
+                  <th>CURP</th>
+                  <th>Cuenta / Saldo Inicial</th>
+                  <th>Identificación Oficial</th>
+                  <th>Dictamen</th>
+                </tr>
+              </thead>
+              <tbody id="tablaPendientesBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--muted);">No hay solicitudes pendientes de validación.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px;">
+          <div style="margin-bottom:14px;">
+            <h2>Cuentas y Tarjetas Registradas</h2>
+            <p class="subtitle" style="margin:0;">Consulta de saldos disponibles, tipo de cuenta, estatus y tarjetas vinculadas.</p>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Titular</th>
+                  <th>Cuenta</th>
+                  <th>Tipo de Cuenta</th>
+                  <th>Saldo Actual</th>
+                  <th>Tarjeta</th>
+                  <th>CVV</th>
+                  <th>Estatus</th>
+                </tr>
+              </thead>
+              <tbody id="tablaCuentasBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Historial de Movimientos</h2>
+          <p class="subtitle">Últimas transacciones procesadas por la pasarela bancaria.</p>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>No. Transacción</th>
+                  <th>Comercio</th>
+                  <th>Titular Origen</th>
+                  <th>Destino</th>
+                  <th>Monto</th>
+                  <th>Estado</th>
+                  <th>Folio / Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="tablaTransBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL VISOR DE IDENTIFICACIÓN OFICIAL -->
+  <div id="modalIdentificacion" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:680px;">
+      <div class="modal-header">
+        <strong style="font-size:13px; color:var(--muted);">REVISIÓN DE IDENTIFICACIÓN OFICIAL (INE / PASAPORTE)</strong>
+        <button class="btn btn-light" style="width:auto; margin:0; padding:8px 14px; font-size:13px;" onclick="cerrarModal('modalIdentificacion')">Cerrar</button>
+      </div>
+
+      <div style="margin-bottom:14px; font-size:13px;">
+        <div><strong>Solicitante:</strong> <span id="visIdNombre">-</span></div>
+        <div><strong>CURP Declarada:</strong> <code id="visIdCurp">-</code></div>
+        <div><strong>Archivo Adjunto:</strong> <span id="visIdArchivo">-</span></div>
+      </div>
+
+      <div id="visIdContenido" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center; min-height:240px; display:flex; align-items:center; justify-content:center;">
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:16px; justify-content:flex-end;">
+        <button class="btn btn-light" style="width:auto; margin:0; color:#dc2626; border-color:#fecaca;" id="btnModalRechazar">Rechazar Solicitud</button>
+        <button class="btn btn-green" style="width:auto; padding:10px 18px;" id="btnModalAprobar">Aprobar y Activar Tarjeta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONTRATO DE APERTURA (AC001) -->
+  <div id="modalAC001" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header no-print">
+        <strong style="font-size:13px; color:var(--muted);">COMPROBANTE OFICIAL DE APERTURA (AC001)</strong>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-blue" style="width:auto; padding:8px 14px; font-size:13px;" onclick="window.print()">Imprimir / Guardar PDF</button>
+          <button class="btn btn-light" style="width:auto; margin:0; padding:8px 14px; font-size:13px;" onclick="cerrarModal('modalAC001')">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="doc-frame">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="doc-bh">BH</div>
+            <div>
+              <div style="font-weight:800; font-size:15px;">BANKHILLO</div>
+              <div style="font-size:10px; color:var(--muted);">INSTITUCIÓN BANCARIA · BANCA DIGITAL</div>
+            </div>
+          </div>
+          <div style="text-align:right; font-size:11px;">
+            <div style="color:var(--muted);">CÓDIGO DOCUMENTO</div>
+            <strong>AC001</strong>
+          </div>
+        </div>
+
+        <div class="doc-banner">COMPROBANTE DIGITAL DE APERTURA DE CUENTA Y TARJETA VIRTUAL</div>
+
+        <table class="doc-table">
+          <tr>
+            <td class="doc-label">OPERACIÓN:</td>
+            <td colspan="3">Apertura de Cuenta Digital y Activación de Tarjeta</td>
+          </tr>
+          <tr>
+            <td class="doc-label">FOLIO DE SOLICITUD:</td>
+            <td id="mAcFolio">(1) -</td>
+            <td class="doc-label">NÚMERO DE CUENTA DIGITAL:</td>
+            <td id="mAcCuenta">(2) -</td>
+          </tr>
+          <tr>
+            <td class="doc-label">TITULAR DE LA CUENTA:</td>
+            <td id="mAcTitular">(3) -</td>
+            <td class="doc-label">IDENTIFICACIÓN VALIDADA:</td>
+            <td id="mAcDoc">(4) INE_VALIDADO_OK.PDF</td>
+          </tr>
+          <tr>
+            <td class="doc-label">FECHA DE ALTA:</td>
+            <td id="mAcFecha">(5) -</td>
+            <td class="doc-label">TIPO DE CUENTA:</td>
+            <td id="mAcTipo">(6) ESTÁNDAR</td>
+          </tr>
+        </table>
+
+        <div class="doc-section-title">DATOS DE ACTIVACIÓN Y VINCULACIÓN DE TARJETA VIRTUAL</div>
+        <table class="doc-table">
+          <tr>
+            <th>Producto Digital</th>
+            <th>No. Tarjeta Virtual Vinculada</th>
+            <th>Estatus</th>
+            <th>Monto (MXN)</th>
+          </tr>
+          <tr>
+            <td>Tarjeta Débito</td>
+            <td id="mAcTarjeta">(7) -</td>
+            <td style="color:var(--green); font-weight:700;">ACTIVADA</td>
+            <td>-</td>
+          </tr>
+          <tr>
+            <td colspan="3" style="text-align:right; font-weight:700;">SALDO INICIAL DE APERTURA:</td>
+            <td id="mAcSaldoIni">(8) $0.00 MXN</td>
+          </tr>
+          <tr>
+            <td colspan="3" style="text-align:right; font-weight:700;">SALDO TOTAL DISPONIBLE PARA TRANSFERENCIAS:</td>
+            <td id="mAcSaldoTot" style="font-weight:800;">(10) $0.00 MXN</td>
+          </tr>
+        </table>
+
+        <div class="doc-note">
+          <strong>NOTAS DE VALIDACIÓN:</strong><br/>
+          Comprobante emitido automáticamente por Bankhillo confirmando la validación documental, apertura de cuenta y activación de tu tarjeta digital.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COMPROBANTE DE TRANSFERENCIA (TB001) -->
+  <div id="modalTB001" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header no-print">
+        <strong style="font-size:13px; color:var(--muted);">COMPROBANTE OFICIAL DE TRANSFERENCIA (TB001)</strong>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-green" style="width:auto; padding:8px 14px; font-size:13px;" onclick="window.print()">Imprimir / Guardar PDF</button>
+          <button class="btn btn-light" style="width:auto; margin:0; padding:8px 14px; font-size:13px;" onclick="cerrarModal('modalTB001')">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="doc-frame">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="doc-bh">BH</div>
+          <div>
+            <div style="font-weight:800; font-size:15px;">BANKHILLO</div>
+            <div style="font-size:10px; color:var(--muted);">INSTITUCIÓN BANCARIA · COMPROBANTE OFICIAL</div>
+          </div>
+        </div>
+
+        <div class="doc-banner">COMPROBANTE DIGITAL DE TRANSFERENCIA BANCARIA</div>
+
+        <table class="doc-table">
+          <tr>
+            <td class="doc-label">FOLIO DE TRANSACCIÓN:</td>
+            <td id="mTbNoTr">-</td>
+            <td class="doc-label">FECHA Y HORA OPERACIÓN:</td>
+            <td id="mTbFecha">-</td>
+          </tr>
+          <tr>
+            <td class="doc-label">FOLIO COMPROBANTE:</td>
+            <td id="mTbFolio">-</td>
+            <td class="doc-label">TITULAR DE LA CUENTA:</td>
+            <td id="mTbTitular">-</td>
+          </tr>
+          <tr>
+            <td class="doc-label">COMERCIO / DESTINO:</td>
+            <td id="mTbModulo">-</td>
+            <td class="doc-label">CONCEPTO DE OPERACIÓN:</td>
+            <td id="mTbConcepto">-</td>
+          </tr>
+        </table>
+
+        <div class="doc-section-title">DETALLE DE PROCESAMIENTO FINANCIERO</div>
+        <table class="doc-table">
+          <tr>
+            <th>Producto Digital de Cobro</th>
+            <th>Tarjeta Virtual (Enmascarada)</th>
+            <th>Monto Debitado ($ MXN)</th>
+            <th>Estatus Operativo</th>
+          </tr>
+          <tr>
+            <td>Tarjeta Débito</td>
+            <td id="mTbTarjeta">-</td>
+            <td id="mTbMonto" style="font-weight:800;">-</td>
+            <td id="mTbEstatus" style="color:var(--green); font-weight:800;">APROBADO (EXITOSA)</td>
+          </tr>
+        </table>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; font-size:11px;">
+          <div class="doc-note" style="margin-top:0;">
+            <strong>INSTITUCIÓN EMISORA</strong><br/>
+            Bankhillo · Banca Digital
+          </div>
+          <div class="doc-note" style="margin-top:0;">
+            <strong>SELLO DIGITAL DE AUTORIZACIÓN</strong><br/>
+            <code id="mTbHash">SHA-256</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
