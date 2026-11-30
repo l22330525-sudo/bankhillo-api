@@ -344,7 +344,7 @@ router.get('/transacciones', async (req, res) => {
         tt.monto,
         tt.estado,
         tt.folio_comprobante,
-        tt.fecha_transaccion,
+        tt.fecha_hora AS fecha_transaccion,
         c.nombre AS titular_origen,
         cb_dest.numero_cuenta AS cuenta_destino
       FROM transaccion_transferencia tt
