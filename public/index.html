@@ -5,6 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bankhillo · Banca Digital</title>
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .filter-bar input,
+    .filter-bar select {
+      font-size: 13px;
+      padding: 9px 12px;
+      background: #ffffff;
+    }
+    @media (max-width: 900px) {
+      .filter-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
 
@@ -285,26 +335,21 @@
       </div>
 
       <div id="tr-paso-1" class="card" style="max-width:780px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div>
-            <h2>Solicitud de Transferencia y Pago</h2>
-            <p class="subtitle">Ingresa los datos de tu tarjeta para autorizar la operación bancaria.</p>
-          </div>
-          <select id="selectorTarjetaRapida" style="width:auto; font-size:12px;" onchange="autocompletarTarjeta(this.value)">
-            <option value="">Seleccionar tarjeta activa</option>
-          </select>
+        <div style="margin-bottom:16px;">
+          <h2>Solicitud de Transferencia y Pago</h2>
+          <p class="subtitle">Ingresa los datos de tu tarjeta para autorizar la operación bancaria.</p>
         </div>
 
         <form onsubmit="procesarTransferenciaWeb(event)">
           <div class="form-grid">
             <div class="form-group">
               <label>Tarjeta Virtual (16 Dígitos)</label>
-              <input type="text" id="trTarjeta" placeholder="4111222233334444" maxlength="19" required />
+              <input type="text" id="trTarjeta" placeholder="4509111122223334" maxlength="19" required />
             </div>
 
             <div class="form-group">
               <label>Titular de la Tarjeta</label>
-              <input type="text" id="trTitular" placeholder="Nombre del titular" required />
+              <input type="text" id="trTitular" placeholder="Nombre completo del titular" required />
             </div>
 
             <div class="form-group">
@@ -404,45 +449,123 @@
       </div>
 
       <div id="monitor-contenido" class="hidden">
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-          <button class="btn btn-light" style="width:auto; margin:0; padding:8px 14px; font-size:12px;" onclick="cerrarSesionEjecutivo()">
-            Cerrar Sesión Ejecutiva
-          </button>
+        <!-- BARRA SUPERIOR DEL MONITOR -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <div>
+            <h2 style="margin:0; font-size:18px;">Centro de Monitoreo Operativo</h2>
+            <p class="subtitle" style="margin:2px 0 0;">Supervisión en tiempo real de transacciones inter-módulos, cuentas y validaciones.</p>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-blue" style="width:auto; margin:0; padding:9px 16px; font-size:12px;" onclick="cargarMonitor()">
+              Actualizar Monitor
+            </button>
+            <button class="btn btn-light" style="width:auto; margin:0; padding:9px 14px; font-size:12px;" onclick="cerrarSesionEjecutivo()">
+              Cerrar Sesión Ejecutiva
+            </button>
+          </div>
         </div>
 
-        <div class="card" style="margin-bottom:20px; border-left:5px solid #f59e0b;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <!-- 1. INDICADORES RÁPIDOS (KPIs) -->
+        <div class="kpi-grid">
+          <div class="kpi-card" style="border-top:4px solid #1e3a8a;">
+            <div class="kpi-label">Operaciones Mostradas</div>
+            <div class="kpi-value" id="kpiTotalOps">0</div>
+          </div>
+          <div class="kpi-card" style="border-top:4px solid #0284c7;">
+            <div class="kpi-label">Monto Operado (Aprobado)</div>
+            <div class="kpi-value" style="color:#0284c7;" id="kpiMontoTotal">$0.00</div>
+          </div>
+          <div class="kpi-card" style="border-top:4px solid #16a34a;">
+            <div class="kpi-label">Transacciones Aprobadas</div>
+            <div class="kpi-value" style="color:#16a34a;" id="kpiAprobadas">0</div>
+          </div>
+          <div class="kpi-card" style="border-top:4px solid #dc2626;">
+            <div class="kpi-label">Transacciones Rechazadas</div>
+            <div class="kpi-value" style="color:#dc2626;" id="kpiRechazadas">0</div>
+          </div>
+        </div>
+
+        <!-- 2. BITÁCORA DE TRANSACCIONES EN TIEMPO REAL (PROTAGONISTA ARRIBA) -->
+        <div class="card" style="margin-bottom:20px; border-left:5px solid #0284c7;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
             <div>
-              <h2>Solicitudes Pendientes de Validación</h2>
-              <p class="subtitle" style="margin:0;">Revisa la identificación oficial del solicitante para aprobar y activar su cuenta o rechazar la solicitud.</p>
+              <h2 style="margin:0;">Bitácora de Transacciones en Tiempo Real</h2>
+              <p class="subtitle" style="margin:2px 0 0;">Filtra por folio TRX, titular, cuenta, módulo solicitante, estado o fecha.</p>
             </div>
-            <button class="btn btn-blue" style="width:auto; padding:10px 16px; font-size:13px;" onclick="cargarMonitor()">Actualizar Bandeja</button>
+            <span id="contadorTransFiltradas" style="font-size:12px; font-weight:700; color:var(--muted);">0 registros</span>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="filtroTransTexto" placeholder="Buscar por TRX-..., titular, CTA-..., o folio TB001..." oninput="aplicarFiltrosTransacciones()" />
+
+            <select id="filtroTransModulo" onchange="aplicarFiltrosTransacciones()">
+              <option value="">Todos los Módulos</option>
+              <option value="REST">REST · Restaurante</option>
+              <option value="RSV">RSV · Reservaciones</option>
+              <option value="CAS">CAS · Casino</option>
+              <option value="TOUR">TOUR · Tours</option>
+              <option value="CHK">CHK · Check-In</option>
+              <option value="SOUV">SOUV · Souvenirs</option>
+            </select>
+
+            <select id="filtroTransEstado" onchange="aplicarFiltrosTransacciones()">
+              <option value="">Todos los Estados</option>
+              <option value="APROBADO">APROBADO</option>
+              <option value="RECHAZADO">RECHAZADO</option>
+            </select>
+
+            <input type="date" id="filtroTransFecha" onchange="aplicarFiltrosTransacciones()" title="Filtrar por fecha" />
+
+            <button type="button" class="btn btn-light" style="width:auto; margin:0; padding:9px 14px; font-size:12px; white-space:nowrap;" onclick="limpiarFiltrosTransacciones()">
+              Limpiar filtros
+            </button>
           </div>
 
           <div style="overflow-x:auto;">
             <table>
               <thead>
                 <tr>
-                  <th>Folio</th>
-                  <th>Solicitante</th>
-                  <th>CURP</th>
-                  <th>Cuenta / Saldo Inicial</th>
-                  <th>Identificación Oficial</th>
-                  <th>Dictamen</th>
+                  <th>No. Transacción</th>
+                  <th>Fecha y Hora</th>
+                  <th>Módulo</th>
+                  <th>Titular Origen</th>
+                  <th>Destino</th>
+                  <th>Monto</th>
+                  <th>Estado</th>
+                  <th>Folio / Motivo de Rechazo</th>
                 </tr>
               </thead>
-              <tbody id="tablaPendientesBody">
-                <tr><td colspan="6" style="text-align:center; color:var(--muted);">No hay solicitudes pendientes de validación.</td></tr>
-              </tbody>
+              <tbody id="tablaTransBody"></tbody>
             </table>
           </div>
+
+          <!-- PAGINACIÓN DE TRANSACCIONES -->
+          <div id="paginacionTrans" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);"></div>
         </div>
 
+        <!-- 3. CUENTAS Y TARJETAS REGISTRADAS CON BUSCADOR -->
         <div class="card" style="margin-bottom:20px;">
-          <div style="margin-bottom:14px;">
-            <h2>Cuentas y Tarjetas Registradas</h2>
-            <p class="subtitle" style="margin:0;">Consulta de saldos disponibles, tipo de cuenta, estatus y tarjetas vinculadas.</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2 style="margin:0;">Cuentas y Tarjetas Registradas</h2>
+              <p class="subtitle" style="margin:2px 0 0;">Consulta de saldos disponibles, tipo de cuenta, estatus y tarjetas vinculadas.</p>
+            </div>
+            <span id="contadorCuentasFiltradas" style="font-size:12px; font-weight:700; color:var(--muted);">0 registros</span>
           </div>
+
+          <div class="filter-bar" style="grid-template-columns: 2fr 1fr auto;">
+            <input type="text" id="filtroCuentasTexto" placeholder="Buscar por titular, número de cuenta (CTA-...) o tarjeta..." oninput="aplicarFiltrosCuentas()" />
+            <select id="filtroCuentasEstatus" onchange="aplicarFiltrosCuentas()">
+              <option value="">Todos los Estatus</option>
+              <option value="ACTIVA">ACTIVA</option>
+              <option value="PENDIENTE">PENDIENTE</option>
+              <option value="RECHAZADA">RECHAZADA</option>
+            </select>
+            <button type="button" class="btn btn-light" style="width:auto; margin:0; padding:9px 14px; font-size:12px;" onclick="limpiarFiltrosCuentas()">
+              Limpiar
+            </button>
+          </div>
+
           <div style="overflow-x:auto;">
             <table>
               <thead>
@@ -461,23 +584,30 @@
           </div>
         </div>
 
-        <div class="card">
-          <h2>Historial de Movimientos</h2>
-          <p class="subtitle">Últimas transacciones procesadas por la pasarela bancaria.</p>
+        <!-- 4. SOLICITUDES PENDIENTES DE VALIDACIÓN -->
+        <div class="card" style="border-left:5px solid #f59e0b;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2>Solicitudes Pendientes de Validación</h2>
+              <p class="subtitle" style="margin:0;">Revisa la identificación oficial del solicitante para aprobar y activar su cuenta o rechazar la solicitud.</p>
+            </div>
+          </div>
+
           <div style="overflow-x:auto;">
             <table>
               <thead>
                 <tr>
-                  <th>No. Transacción</th>
-                  <th>Comercio</th>
-                  <th>Titular Origen</th>
-                  <th>Destino</th>
-                  <th>Monto</th>
-                  <th>Estado</th>
-                  <th>Folio / Motivo</th>
+                  <th>Folio</th>
+                  <th>Solicitante</th>
+                  <th>CURP</th>
+                  <th>Cuenta / Saldo Inicial</th>
+                  <th>Identificación Oficial</th>
+                  <th>Dictamen</th>
                 </tr>
               </thead>
-              <tbody id="tablaTransBody"></tbody>
+              <tbody id="tablaPendientesBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--muted);">No hay solicitudes pendientes de validación.</td></tr>
+              </tbody>
             </table>
           </div>
         </div>

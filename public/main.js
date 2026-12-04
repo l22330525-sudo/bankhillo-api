@@ -1,6 +1,10 @@
 let ultimaCuentaCreada = null;
 let ultimaTransaccion = null;
-let cuentasCache = [];
+let cuentasMonitorCache = [];
+let transaccionesMonitorCache = [];
+let transaccionesFiltradasCache = [];
+let paginaActualTrans = 1;
+const TRANS_POR_PAGINA = 30;
 let docArchivoBase64 = null;
 let docArchivoNombre = 'INE_Documento.pdf';
 let mostrarNumeroTarjetaCompleto = false;
@@ -106,7 +110,6 @@ function cambiarVista(vista, btn) {
     logo.textContent = 'BH';
     title.textContent = 'Pasarela Bancaria · Bankhillo';
     sub.textContent = 'Pagos y Transferencias Electrónicas';
-    cargarCuentasDropdown();
   } else {
     topbar.classList.remove('dark-mode');
     logo.textContent = 'B';
@@ -422,34 +425,6 @@ function irPasoTransferencia(paso) {
   document.getElementById(`step-tr-${paso}`).classList.add('active-green');
 }
 
-async function cargarCuentasDropdown() {
-  try {
-    const res = await fetch('/api/web/cuentas');
-    cuentasCache = await res.json();
-    const select = document.getElementById('selectorTarjetaRapida');
-    select.innerHTML = '<option value="">Seleccionar tarjeta activa</option>';
-    const activas = cuentasCache.filter(c => c.numero_tarjeta && c.estatus_cuenta === 'ACTIVA');
-    activas.forEach((c, idx) => {
-      const opt = document.createElement('option');
-      opt.value = idx;
-      opt.textContent = `${c.nombre} (${enmascararTarjeta(c.numero_tarjeta)} · $${c.saldo})`;
-      select.appendChild(opt);
-    });
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-function autocompletarTarjeta(idx) {
-  if (idx === '') return;
-  const activas = cuentasCache.filter(c => c.numero_tarjeta && c.estatus_cuenta === 'ACTIVA');
-  const item = activas[Number(idx)];
-  if (!item) return;
-  document.getElementById('trTarjeta').value = item.numero_tarjeta;
-  document.getElementById('trTitular').value = item.nombre;
-  document.getElementById('trCvv').value = item.cvv;
-}
-
 async function procesarTransferenciaWeb(e) {
   e.preventDefault();
   const btn = document.getElementById('btnProcesarTrans');
@@ -611,17 +586,280 @@ async function dictaminarSolicitud(idCuenta, accion) {
   }
 }
 
-// Monitor de Operaciones
+// =========================================================
+// MONITOR DE OPERACIONES (KPIs + FILTROS + PAGINACIÓN)
+// =========================================================
+
+function formatearFechaHoraMonitor(fechaRaw) {
+  if (!fechaRaw) return '-';
+  const d = new Date(fechaRaw);
+  if (Number.isNaN(d.getTime())) return String(fechaRaw);
+  return d.toLocaleString('es-MX', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+function obtenerFechaISOLocal(fechaRaw) {
+  if (!fechaRaw) return '';
+  const d = new Date(fechaRaw);
+  if (Number.isNaN(d.getTime())) return '';
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function actualizarKPIsMonitor(listaTrans) {
+  let aprobadas = 0;
+  let rechazadas = 0;
+  let montoAprobado = 0;
+
+  listaTrans.forEach(t => {
+    const est = String(t.estado || '').toUpperCase();
+    if (est === 'APROBADO' || est === 'APROBADA') {
+      aprobadas++;
+      montoAprobado += Number(t.monto || 0);
+    } else {
+      rechazadas++;
+    }
+  });
+
+  document.getElementById('kpiTotalOps').textContent = listaTrans.length;
+  document.getElementById('kpiMontoTotal').textContent = formatoMoneda(montoAprobado);
+  document.getElementById('kpiAprobadas').textContent = aprobadas;
+  document.getElementById('kpiRechazadas').textContent = rechazadas;
+}
+
+function cambiarPaginaTrans(nuevaPagina) {
+  const totalPaginas = Math.max(1, Math.ceil(transaccionesFiltradasCache.length / TRANS_POR_PAGINA));
+  if (nuevaPagina < 1 || nuevaPagina > totalPaginas) return;
+  paginaActualTrans = nuevaPagina;
+  renderizarPaginaActualTransacciones();
+}
+
+function renderizarControlesPaginacion(totalRegistros, totalPaginas) {
+  const contenedor = document.getElementById('paginacionTrans');
+  if (!contenedor) return;
+
+  if (totalRegistros === 0) {
+    contenedor.innerHTML = '';
+    return;
+  }
+
+  const inicio = (paginaActualTrans - 1) * TRANS_POR_PAGINA + 1;
+  const fin = Math.min(paginaActualTrans * TRANS_POR_PAGINA, totalRegistros);
+
+  let botonesPaginas = '';
+  for (let i = 1; i <= totalPaginas; i++) {
+    if (i === 1 || i === totalPaginas || (i >= paginaActualTrans - 2 && i <= paginaActualTrans + 2)) {
+      const activa = i === paginaActualTrans;
+      botonesPaginas += `
+        <button type="button" onclick="cambiarPaginaTrans(${i})"
+          style="padding:6px 11px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid ${activa ? '#1e3a8a' : 'var(--border)'}; background:${activa ? '#1e3a8a' : '#ffffff'}; color:${activa ? '#ffffff' : '#0f172a'};">
+          ${i}
+        </button>
+      `;
+    } else if (i === paginaActualTrans - 3 || i === paginaActualTrans + 3) {
+      botonesPaginas += `<span style="padding:0 4px; color:var(--muted); font-size:12px;">...</span>`;
+    }
+  }
+
+  contenedor.innerHTML = `
+    <div style="font-size:12px; color:var(--muted);">
+      Mostrando <strong>${inicio}–${fin}</strong> de <strong>${totalRegistros}</strong> operaciones (Hoja ${paginaActualTrans} de ${totalPaginas})
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <button type="button" onclick="cambiarPaginaTrans(${paginaActualTrans - 1})" ${paginaActualTrans === 1 ? 'disabled' : ''}
+        style="padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid var(--border); background:#ffffff; color:#0f172a; cursor:${paginaActualTrans === 1 ? 'not-allowed' : 'pointer'}; opacity:${paginaActualTrans === 1 ? '0.45' : '1'};">
+        « Anterior
+      </button>
+      ${botonesPaginas}
+      <button type="button" onclick="cambiarPaginaTrans(${paginaActualTrans + 1})" ${paginaActualTrans === totalPaginas ? 'disabled' : ''}
+        style="padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid var(--border); background:#ffffff; color:#0f172a; cursor:${paginaActualTrans === totalPaginas ? 'not-allowed' : 'pointer'}; opacity:${paginaActualTrans === totalPaginas ? '0.45' : '1'};">
+        Siguiente »
+      </button>
+    </div>
+  `;
+}
+
+function renderizarPaginaActualTransacciones() {
+  const tbodyT = document.getElementById('tablaTransBody');
+  const totalRegistros = transaccionesFiltradasCache.length;
+  const totalPaginas = Math.max(1, Math.ceil(totalRegistros / TRANS_POR_PAGINA));
+
+  if (paginaActualTrans > totalPaginas) paginaActualTrans = totalPaginas;
+
+  const inicio = (paginaActualTrans - 1) * TRANS_POR_PAGINA;
+  const slicePagina = transaccionesFiltradasCache.slice(inicio, inicio + TRANS_POR_PAGINA);
+
+  if (slicePagina.length === 0) {
+    tbodyT.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">No se encontraron transacciones con los filtros aplicados.</td></tr>';
+    renderizarControlesPaginacion(0, 1);
+    return;
+  }
+
+  tbodyT.innerHTML = slicePagina.map(t => {
+    const est = String(t.estado || '').toUpperCase();
+    const ok = est === 'APROBADO' || est === 'APROBADA';
+    const motivoTexto = t.codigo_rechazo
+      ? `${t.codigo_rechazo}: ${t.descripcion_rechazo || 'Rechazada'}`
+      : (t.descripcion_rechazo || t.motivo_rechazo || 'RECHAZADA');
+
+    return `
+      <tr>
+        <td><code>${t.no_transaccion}</code></td>
+        <td style="font-size:12px; color:var(--muted); white-space:nowrap;">${formatearFechaHoraMonitor(t.fecha_transaccion)}</td>
+        <td><strong>${t.modulo_solicitante || '-'}</strong></td>
+        <td>${t.titular_origen || 'Tarjeta externa'}</td>
+        <td><code>${t.cuenta_destino || '-'}</code></td>
+        <td style="font-weight:700;">${formatoMoneda(t.monto)}</td>
+        <td><span class="${ok ? 'pill-ok' : 'pill-err'}">${t.estado}</span></td>
+        <td>${ok
+          ? `<code>${t.folio_comprobante || '-'}</code>`
+          : `<span style="color:var(--red); font-size:12px; font-weight:600;">${motivoTexto}</span>`
+        }</td>
+      </tr>
+    `;
+  }).join('');
+
+  renderizarControlesPaginacion(totalRegistros, totalPaginas);
+}
+
+function renderizarTablaTransacciones(lista) {
+  transaccionesFiltradasCache = lista;
+  paginaActualTrans = 1;
+
+  const contador = document.getElementById('contadorTransFiltradas');
+  if (contador) {
+    contador.textContent = `${lista.length} ${lista.length === 1 ? 'registro' : 'registros'}`;
+  }
+
+  actualizarKPIsMonitor(lista);
+  renderizarPaginaActualTransacciones();
+}
+
+function aplicarFiltrosTransacciones() {
+  const texto = (document.getElementById('filtroTransTexto')?.value || '').trim().toLowerCase();
+  const modulo = (document.getElementById('filtroTransModulo')?.value || '').trim().toUpperCase();
+  const estado = (document.getElementById('filtroTransEstado')?.value || '').trim().toUpperCase();
+  const fecha = (document.getElementById('filtroTransFecha')?.value || '').trim();
+
+  const filtradas = transaccionesMonitorCache.filter(t => {
+    if (modulo && String(t.modulo_solicitante || '').toUpperCase() !== modulo) return false;
+
+    if (estado) {
+      const est = String(t.estado || '').toUpperCase();
+      if (estado === 'APROBADO' && est !== 'APROBADO' && est !== 'APROBADA') return false;
+      if (estado === 'RECHAZADO' && est !== 'RECHAZADO' && est !== 'RECHAZADA') return false;
+    }
+
+    if (fecha) {
+      const fechaFila = obtenerFechaISOLocal(t.fecha_transaccion);
+      if (fechaFila !== fecha) return false;
+    }
+
+    if (texto) {
+      const bloqueBusqueda = [
+        t.no_transaccion,
+        t.titular_origen,
+        t.cuenta_destino,
+        t.folio_comprobante,
+        t.modulo_solicitante,
+        t.codigo_rechazo,
+        t.descripcion_rechazo
+      ].join(' ').toLowerCase();
+      if (!bloqueBusqueda.includes(texto)) return false;
+    }
+
+    return true;
+  });
+
+  renderizarTablaTransacciones(filtradas);
+}
+
+function limpiarFiltrosTransacciones() {
+  document.getElementById('filtroTransTexto').value = '';
+  document.getElementById('filtroTransModulo').value = '';
+  document.getElementById('filtroTransEstado').value = '';
+  document.getElementById('filtroTransFecha').value = '';
+  aplicarFiltrosTransacciones();
+}
+
+function renderizarTablaCuentas(lista) {
+  const tbodyC = document.getElementById('tablaCuentasBody');
+  const contador = document.getElementById('contadorCuentasFiltradas');
+  if (contador) contador.textContent = `${lista.length} ${lista.length === 1 ? 'registro' : 'registros'}`;
+
+  if (lista.length === 0) {
+    tbodyC.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:18px;">No se encontraron cuentas con ese criterio.</td></tr>';
+    return;
+  }
+
+  const cuentasEspecialesModulos = ['CTA-0003', 'CTA-0005', 'CTA-0007', 'CTA-0008', 'CTA-0011', 'CTA-0012'];
+
+  tbodyC.innerHTML = lista.map(c => {
+    let badgeClass = 'pill-ok';
+    if (c.estatus_cuenta === 'PENDIENTE' || c.estatus_cuenta === 'RECHAZADA') badgeClass = 'pill-err';
+
+    const esEspecial = cuentasEspecialesModulos.includes(c.numero_cuenta) || Number(c.saldo) >= 10000;
+    const tipoCuentaHtml = esEspecial
+      ? '<span style="background:#ede9fe; color:#5b21b6; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700;">Cuenta Especial</span>'
+      : '<span style="background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600;">Cuenta Estándar</span>';
+
+    return `
+      <tr>
+        <td><strong>${c.nombre}</strong></td>
+        <td><code>${c.numero_cuenta}</code></td>
+        <td>${tipoCuentaHtml}</td>
+        <td style="font-weight:700; color:var(--green);">${formatoMoneda(c.saldo)}</td>
+        <td><code>${c.numero_tarjeta || 'Sin tarjeta'}</code></td>
+        <td>${c.cvv || '-'}</td>
+        <td><span class="${badgeClass}">${c.estatus_cuenta}</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function aplicarFiltrosCuentas() {
+  const texto = (document.getElementById('filtroCuentasTexto')?.value || '').trim().toLowerCase();
+  const estatus = (document.getElementById('filtroCuentasEstatus')?.value || '').trim().toUpperCase();
+
+  const filtradas = cuentasMonitorCache.filter(c => {
+    if (estatus && String(c.estatus_cuenta || '').toUpperCase() !== estatus) return false;
+    if (texto) {
+      const bloque = [c.nombre, c.numero_cuenta, c.numero_tarjeta, c.correo].join(' ').toLowerCase();
+      if (!bloque.includes(texto)) return false;
+    }
+    return true;
+  });
+
+  renderizarTablaCuentas(filtradas);
+}
+
+function limpiarFiltrosCuentas() {
+  document.getElementById('filtroCuentasTexto').value = '';
+  document.getElementById('filtroCuentasEstatus').value = '';
+  aplicarFiltrosCuentas();
+}
+
 async function cargarMonitor() {
   try {
     const [resCuentas, resTrans] = await Promise.all([
       fetch('/api/web/cuentas'),
       fetch('/api/web/transacciones')
     ]);
-    const cuentas = await resCuentas.json();
-    const trans = await resTrans.json();
+    cuentasMonitorCache = await resCuentas.json();
+    transaccionesMonitorCache = await resTrans.json();
 
-    const pendientes = cuentas.filter(c => c.estatus_cuenta === 'PENDIENTE');
+    aplicarFiltrosTransacciones();
+    aplicarFiltrosCuentas();
+
+    const pendientes = cuentasMonitorCache.filter(c => c.estatus_cuenta === 'PENDIENTE');
     const tbodyP = document.getElementById('tablaPendientesBody');
     if (pendientes.length === 0) {
       tbodyP.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">No hay solicitudes pendientes de validación.</td></tr>';
@@ -655,47 +893,6 @@ async function cargarMonitor() {
         `;
       }).join('');
     }
-
-    const cuentasEspecialesModulos = ['CTA-0003', 'CTA-0005', 'CTA-0007', 'CTA-0008', 'CTA-0011', 'CTA-0012'];
-
-    const tbodyC = document.getElementById('tablaCuentasBody');
-    tbodyC.innerHTML = cuentas.map(c => {
-      let badgeClass = 'pill-ok';
-      if (c.estatus_cuenta === 'PENDIENTE' || c.estatus_cuenta === 'RECHAZADA') badgeClass = 'pill-err';
-
-      const esEspecial = cuentasEspecialesModulos.includes(c.numero_cuenta) || Number(c.saldo) >= 10000;
-      const tipoCuentaHtml = esEspecial
-        ? '<span style="background:#ede9fe; color:#5b21b6; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700;">Cuenta Especial</span>'
-        : '<span style="background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600;">Cuenta Estándar</span>';
-
-      return `
-        <tr>
-          <td><strong>${c.nombre}</strong></td>
-          <td><code>${c.numero_cuenta}</code></td>
-          <td>${tipoCuentaHtml}</td>
-          <td style="font-weight:700; color:var(--green);">${formatoMoneda(c.saldo)}</td>
-          <td><code>${c.numero_tarjeta || 'Sin tarjeta'}</code></td>
-          <td>${c.cvv || '-'}</td>
-          <td><span class="${badgeClass}">${c.estatus_cuenta}</span></td>
-        </tr>
-      `;
-    }).join('');
-
-    const tbodyT = document.getElementById('tablaTransBody');
-    tbodyT.innerHTML = trans.map(t => {
-      const ok = t.estado === 'APROBADO' || t.estado === 'APROBADA';
-      return `
-        <tr>
-          <td><code>${t.no_transaccion}</code></td>
-          <td><strong>${t.modulo_solicitante}</strong></td>
-          <td>${t.titular_origen || 'Tarjeta externa'}</td>
-          <td><code>${t.cuenta_destino || '-'}</code></td>
-          <td style="font-weight:700;">${formatoMoneda(t.monto)}</td>
-          <td><span class="${ok ? 'pill-ok' : 'pill-err'}">${t.estado}</span></td>
-          <td>${ok ? `<code>${t.folio_comprobante || ''}</code>` : `<span style="color:var(--red); font-size:12px;">${t.motivo_rechazo || 'RECHAZADO'}</span>`}</td>
-        </tr>
-      `;
-    }).join('');
   } catch (e) {
     console.error('Error cargando monitor:', e);
   }

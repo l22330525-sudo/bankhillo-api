@@ -333,17 +333,12 @@ router.get('/cuentas', async (req, res) => {
   }
 });
 
-// 8. Listar últimas transacciones
+// 8. Listar historial completo de transacciones
 router.get('/transacciones', async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT 
-        tt.id_transaccion,
-        tt.no_transaccion,
-        tt.modulo_solicitante,
-        tt.monto,
-        tt.estado,
-        tt.folio_comprobante,
+        tt.*,
         tt.fecha_hora AS fecha_transaccion,
         c.nombre AS titular_origen,
         cb_dest.numero_cuenta AS cuenta_destino
@@ -353,7 +348,6 @@ router.get('/transacciones', async (req, res) => {
       LEFT JOIN cliente c ON cb_orig.id_cliente = c.id_cliente
       LEFT JOIN cuenta_bancaria cb_dest ON tt.id_cuenta_destino = cb_dest.id_cuenta
       ORDER BY tt.id_transaccion DESC
-      LIMIT 30
     `);
     res.json(rows);
   } catch (error) {
